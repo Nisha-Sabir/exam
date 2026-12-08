@@ -114,8 +114,39 @@ function createSqliteDriver(dbPath) {
   };
 }
 
-function createPgDriver(connectionString) {
+function sanitizePgConnectionString(raw) {
+  let s = String(raw || '').trim();
+  // Strip accidental key= prefix
+  s = s.replace(/^(?:DATABASE_URL|POSTGRES_URL)\s*=\s*/i, '').trim();
+  // Strip Neon's `psql '...'` wrapper
+  if (/^psql\s+/i.test(s)) {
+    s = s.replace(/^psql\s+/i, '').trim();
+  }
+  // Strip surrounding single or double quotes
+  if ((s.startsWith("'") && s.endsWith("'")) || (s.startsWith('"') && s.endsWith('"'))) {
+    s = s.slice(1, -1).trim();
+  }
+  // Extract postgres(ql):// URL if surrounded by extra CLI tokens
+  const urlMatch = s.match(/postgres(?:ql)?:\/\/[^\s'"]+/i);
+  if (urlMatch) {
+    s = urlMatch[0];
+  }
+  return s;
+}
+
+function createPgDriver(rawConnectionString) {
   const { Pool } = require('pg');
+  const { parse: parsePgUrl } = require('pg-connection-string');
+  const connectionString = sanitizePgConnectionString(rawConnectionString);
+  const parsed = parsePgUrl(connectionString);
+  if (!parsed || !parsed.host || parsed.host === 'base') {
+    throw Object.assign(
+      new Error(
+        'Invalid DATABASE_URL / POSTGRES_URL format. Paste only the postgresql://... URL (without "psql" or quotes).'
+      ),
+      { statusCode: 500 }
+    );
+  }
   const needsSsl = !/sslmode=disable/i.test(connectionString) && !/localhost|127\.0\.0\.1/i.test(connectionString);
   const pool = new Pool({
     connectionString,
@@ -552,4 +583,4 @@ async function createStore({ dbUrl, dbPath, uploadDir } = {}) {
   };
 }
 
-module.exports = { createStore };
+module.exports = { createStore, sanitizePgConnectionString };

@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { createApp } = require('../src/app');
+const { sanitizePgConnectionString } = require('../src/store');
 const { QUESTIONS, EXAM_CONFIG, PRACTICAL_TASKS } = require('../src/questions');
 
 function buildMinimalZip(files) {
@@ -90,6 +91,17 @@ function makeClient(baseUrl) {
     },
   };
 }
+
+test('sanitizePgConnectionString strips psql wrapper, quotes, and env prefix', () => {
+  assert.equal(
+    sanitizePgConnectionString("psql 'postgresql://user:pass@ep-cool.neon.tech/neondb?sslmode=require'"),
+    'postgresql://user:pass@ep-cool.neon.tech/neondb?sslmode=require'
+  );
+  assert.equal(
+    sanitizePgConnectionString('DATABASE_URL="postgresql://user:pass@db.example.com:5432/postgres"'),
+    'postgresql://user:pass@db.example.com:5432/postgres'
+  );
+});
 
 test('Question bank integrity: 40 questions, 4 distinct options, 100 total marks', () => {
   assert.equal(QUESTIONS.length, 40);
