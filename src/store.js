@@ -131,6 +131,30 @@ function sanitizePgConnectionString(raw) {
   if (urlMatch) {
     s = urlMatch[0];
   }
+  // Safely encode special characters (@, #, ?, /) in user/password using last '@' before host
+  const schemeMatch = s.match(/^(postgres(?:ql)?:\/\/)(.+)$/i);
+  if (schemeMatch) {
+    const scheme = schemeMatch[1];
+    const rest = schemeMatch[2];
+    const lastAt = rest.lastIndexOf('@');
+    if (lastAt > 0) {
+      const userInfo = rest.slice(0, lastAt);
+      const hostAndPath = rest.slice(lastAt + 1);
+      const colonIdx = userInfo.indexOf(':');
+      if (colonIdx > 0) {
+        const rawUser = userInfo.slice(0, colonIdx);
+        const rawPass = userInfo.slice(colonIdx + 1);
+        const safeDecode = (v) => {
+          try {
+            return decodeURIComponent(v);
+          } catch {
+            return v;
+          }
+        };
+        s = `${scheme}${encodeURIComponent(safeDecode(rawUser))}:${encodeURIComponent(safeDecode(rawPass))}@${hostAndPath}`;
+      }
+    }
+  }
   return s;
 }
 

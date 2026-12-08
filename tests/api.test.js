@@ -92,7 +92,7 @@ function makeClient(baseUrl) {
   };
 }
 
-test('sanitizePgConnectionString strips psql wrapper, quotes, and env prefix', () => {
+test('sanitizePgConnectionString strips psql wrapper, quotes, env prefix, and encodes password specials', () => {
   assert.equal(
     sanitizePgConnectionString("psql 'postgresql://user:pass@ep-cool.neon.tech/neondb?sslmode=require'"),
     'postgresql://user:pass@ep-cool.neon.tech/neondb?sslmode=require'
@@ -100,6 +100,10 @@ test('sanitizePgConnectionString strips psql wrapper, quotes, and env prefix', (
   assert.equal(
     sanitizePgConnectionString('DATABASE_URL="postgresql://user:pass@db.example.com:5432/postgres"'),
     'postgresql://user:pass@db.example.com:5432/postgres'
+  );
+  assert.equal(
+    sanitizePgConnectionString('postgresql://postgres:p@ss#1?2/3@db.abc.supabase.co:5432/postgres'),
+    'postgresql://postgres:p%40ss%231%3F2%2F3@db.abc.supabase.co:5432/postgres'
   );
 });
 
